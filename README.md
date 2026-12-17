@@ -21,7 +21,8 @@ The signals needed to spot these events exist across disconnected systems: citiz
 ## What AirGrid Does
 
 One continuous loop: **Observe → Fuse → Classify → Forecast → Alert → Verify → Act.**
-<img width="1235" height="764" alt="image" src="https://github.com/user-attachments/assets/06a027a7-3568-4c9a-be9d-2bd27fabe3dd" />
+<img width="1238" height="763" alt="image" src="https://github.com/user-attachments/assets/701dff98-66ba-4255-93bf-5e8121897fd0" />
+
 
 | Capability | How It Works |
 | :--- | :--- |
