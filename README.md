@@ -204,4 +204,4 @@ India's monitoring ecosystem already collects ground station readings (CPCB/CAAQ
 
 Released under the [MIT License](LICENSE). All AI-generated advisories require explicit human authorization before issuance, missing satellite or sensor signals are surfaced transparently instead of fabricated, and synthetic/demo datasets are explicitly labeled.
 
-**Team**: Infinite loops (Athul & Gourinath)
+**Built by**: *Team Infinite Loops - Athul R Mohan & Gourinath Sunil*
