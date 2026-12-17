@@ -3,8 +3,8 @@ import { Database, Globe2, Radar, ShieldCheck } from "lucide-react";
 export default function TrustPanel({ bricsStatus }) {
   const sourceRows = [
     { label: "Ground sensors", value: "OpenAQ · mock fallback", icon: Database },
-    { label: "Weather", value: "IMD · mock fallback", icon: Radar },
-    { label: "Gemini AI", value: "Gemini 3.8 Flash", icon: ShieldCheck },
+    { label: "Weather", value: "Open-Meteo · mock fallback", icon: Radar },
+    { label: "Gemini AI", value: "Gemini 3 Flash", icon: ShieldCheck },
     { label: "BRICS exchange", value: "enabled", icon: Globe2 },
   ];
 

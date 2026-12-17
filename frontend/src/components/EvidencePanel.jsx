@@ -629,16 +629,34 @@ function LegalDossierModal({ data, full, hotspot, h3Cell, placeName, confidence,
 
   const lat = (data?.lat ?? hotspot?.lat ?? 28.6469).toFixed(5);
   const lng = (data?.lng ?? hotspot?.lng ?? 77.3157).toFixed(5);
-  const pop = (full?.impact?.population || 10036).toLocaleString();
-  const schools = full?.impact?.schools || 4;
-  const hospitals = full?.impact?.hospitals || 1;
-  const corridorPop = (full?.corridor_impact?.total_population_at_risk || 132113).toLocaleString();
-  const corridorSchools = full?.corridor_impact?.total_schools || 39;
-  const corridorHospitals = full?.corridor_impact?.total_hospitals || 9;
-  const corridorCells = full?.corridor_impact?.cell_count || 16;
-  const citizenCount = data?.citizen_report_count || 2;
-  const windSpeed = full?.weather?.wind_speed_kmh || 14;
-  const windDir = full?.weather?.wind_direction_deg || 312;
+  const pop = full?.impact?.population != null ? full.impact.population.toLocaleString() : "N/A";
+  const schools = full?.impact?.schools != null ? full.impact.schools : "N/A";
+  const hospitals = full?.impact?.hospitals != null ? full.impact.hospitals : "N/A";
+  const corridorPop = full?.corridor_impact?.total_population_at_risk != null ? full.corridor_impact.total_population_at_risk.toLocaleString() : "N/A";
+  const corridorSchools = full?.corridor_impact?.total_schools != null ? full.corridor_impact.total_schools : "N/A";
+  const corridorHospitals = full?.corridor_impact?.total_hospitals != null ? full.corridor_impact.total_hospitals : "N/A";
+  const corridorCells = full?.corridor_impact?.cell_count ?? 0;
+  const citizenCount = data?.citizen_report_count ?? 0;
+  const windSpeed = full?.weather?.wind_speed_kmh ?? "N/A";
+  const windDir = full?.weather?.wind_direction_deg ?? "N/A";
+
+  const satScore = data?.satellite_anomaly_score;
+  const satStatus = data?.satellite_status;
+  const satValue = satScore != null ? `${Math.round(satScore * 100)}%` : "No data";
+  const satSub =
+    satStatus === "preset_demo"
+      ? "Demo preset (Sentinel-5P scale)"
+      : satStatus === "live"
+      ? "Sentinel-5P OFFL via Earth Engine"
+      : "No Earth Engine observation";
+  const satDesc =
+    satScore != null
+      ? `Sentinel-5P aerosol index recorded at ${Math.round(satScore * 100)}% (${satStatus === "preset_demo" ? "seeded demo preset" : "Earth Engine OFFL L3"}).`
+      : "No Sentinel-5P Earth Engine observation available for this cell (reported honestly as no data).";
+
+  const hasSensor = data?.sensor_pm25 != null;
+  const sensorDisplay = hasSensor ? `${data.sensor_pm25} µg/m³` : "None in cell";
+  const sensorNote = hasSensor ? "Ground sensor PM2.5 in H3 cell" : "No ground monitor in H3 cell";
 
   // Strict scientific classification based on Indian National Air Quality Index (CPCB 2014)
   const naqiData = useMemo(() => {
@@ -753,7 +771,7 @@ function LegalDossierModal({ data, full, hotspot, h3Cell, placeName, confidence,
       <span class="pill pill-naqi">NAQI: ${naqiData.category} (${naqiData.aqiDisplay})</span>
       <span class="pill pill-blue">Multi-Source Convergence: ${confidence}%</span>
       <span class="pill pill-gray">Wind: ${windSpeed} km/h @ ${windDir}°</span>
-      <span class="pill pill-gray">Gap: 8.4 km to nearest CAAQMS</span>
+      <span class="pill pill-gray">Sensor: ${sensorDisplay}</span>
     </div>
   </div>
 
@@ -764,45 +782,48 @@ function LegalDossierModal({ data, full, hotspot, h3Cell, placeName, confidence,
       <div class="kpi-n">${naqiData.category} Category (24-hr Sub-Index)</div>
     </div>
     <div class="kpi">
-      <div class="kpi-h">Aerosol Column Surge</div>
-      <div class="kpi-v" style="color: #e0524a;">+142%</div>
-      <div class="kpi-n">Sentinel-5P AOD vs 14-day baseline</div>
+      <div class="kpi-h">Satellite Aerosol Index</div>
+      <div class="kpi-v" style="color: ${satScore != null ? "#e0524a" : "#7b8fa1"};">${satValue}</div>
+      <div class="kpi-n">${satSub}</div>
     </div>
     <div class="kpi">
-      <div class="kpi-h">Corridor Population</div>
+      <div class="kpi-h">Est. Corridor Pop.</div>
       <div class="kpi-v">${corridorPop}</div>
-      <div class="kpi-n">Across ${corridorCells} downwind H3 cells</div>
+      <div class="kpi-n">Across ${corridorCells} downwind H3 cells (modeled)</div>
     </div>
     <div class="kpi">
-      <div class="kpi-h">Nearest Station Gap</div>
-      <div class="kpi-v" style="color: #1a73e8;">8.4 km</div>
-      <div class="kpi-n">Official monitor recorded baseline normal</div>
+      <div class="kpi-h">Cell Ground Sensor</div>
+      <div class="kpi-v" style="color: #1a73e8; font-size: 15px;">${sensorDisplay}</div>
+      <div class="kpi-n">${sensorNote}</div>
     </div>
   </div>
 
   <div class="sec-header">Executive Summary</div>
   <div class="summary-box">
-    An acute localized air quality incident has formed over <strong>${placeName}</strong> (Coordinates: ${lat}° N, ${lng}° E).
-    The nearest official regulatory monitoring station (CAAQMS) is located <strong>8.4 km away</strong> and recorded baseline normal readings, leaving this localized high-emission event completely invisible to standard government networks.
-    AirGrid autonomous multi-source fusion detected the active smoke plume traveling downwind, placing surrounding residential communities, <strong>${corridorSchools} schools</strong>, and <strong>${corridorHospitals} medical facilities</strong> in the projected exposure corridor.
+    An environmental quality signal has been recorded over <strong>${placeName}</strong> (Coordinates: ${lat}° N, ${lng}° E).
+    ${hasSensor
+      ? `Ground sensor telemetry inside this H3 cell recorded PM2.5 at <strong>${data.sensor_pm25} µg/m³</strong>.`
+      : `No ground monitoring sensor is active inside this H3 cell, leaving localized plumes between stations unmeasured by fixed monitors.`
+    }
+    AirGrid's evidence-fusion engine combined available citizen reports, weather wind vectors, and satellite data, estimating <strong>${corridorPop} residents</strong>, <strong>~${corridorSchools} modeled schools</strong>, and <strong>~${corridorHospitals} modeled clinics/hospitals</strong> in the projected downwind corridor (synthetic demographic model).
     <div style="margin-top: 8px; padding-top: 6px; border-top: 1px solid #dde3ea; font-size: 10px; color: #5f6f86; font-style: italic;">
       Health Guidance: ${naqiData.healthGuidance}
     </div>
   </div>
 
-  <div class="sec-header page-break-avoid">Monitoring Coverage Gap (Why Official Monitors Missed It)</div>
+  <div class="sec-header page-break-avoid">Monitoring Coverage Status</div>
   <div class="compare-grid page-break-avoid">
     <div class="compare-card">
-      <div style="display: inline-block; background: #fef2f2; color: #e0524a; border: 1px solid #fecaca; border-radius: 4px; padding: 2px 6px; font-size: 8px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">Sensor Blindspot</div>
-      <div class="compare-title">Official CAAQMS Station (8.4 km away)</div>
-      <div style="font-size: 10.5px; font-weight: 600; color: #5f6f86; margin-bottom: 2px;">Normal Baseline · Zero Alert Triggered</div>
-      <div style="font-size: 9.5px; color: #7b8fa1; line-height: 1.4;">The regulatory ground station is located out of range of this localized emission plume.</div>
+      <div style="display: inline-block; background: #fef2f2; color: #e0524a; border: 1px solid #fecaca; border-radius: 4px; padding: 2px 6px; font-size: 8px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">${hasSensor ? "Station Active" : "Sensor-Blind H3 Cell"}</div>
+      <div class="compare-title">Ground Sensor Telemetry: ${sensorDisplay}</div>
+      <div style="font-size: 10.5px; font-weight: 600; color: #5f6f86; margin-bottom: 2px;">${sensorNote}</div>
+      <div style="font-size: 9.5px; color: #7b8fa1; line-height: 1.4;">${hasSensor ? "Fixed ground sensor reading contributes directly to confidence scoring." : "Cell lies outside direct ground station coverage in the active sensor grid."}</div>
     </div>
     <div class="compare-card">
       <div style="display: inline-block; background: #e8f0fe; color: #1a73e8; border: 1px solid #d2e3fc; border-radius: 4px; padding: 2px 6px; font-size: 8px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">Detected at Source</div>
-      <div class="compare-title">AirGrid Multi-Source Intelligence</div>
-      <div style="font-size: 10.5px; font-weight: 600; color: #1a73e8; margin-bottom: 2px;">Active Plume Corroboration</div>
-      <div style="font-size: 9.5px; color: #7b8fa1; line-height: 1.4;">Fused orbital satellite aerosol telemetry with ground citizen complaint clusters in real-time.</div>
+      <div class="compare-title">AirGrid Multi-Source Fusion</div>
+      <div style="font-size: 10.5px; font-weight: 600; color: #1a73e8; margin-bottom: 2px;">${confidence}% Hotspot Confidence</div>
+      <div style="font-size: 9.5px; color: #7b8fa1; line-height: 1.4;">Fuses citizen complaint clusters, wind propagation, and satellite data (${satSub}).</div>
     </div>
   </div>
 
@@ -810,8 +831,8 @@ function LegalDossierModal({ data, full, hotspot, h3Cell, placeName, confidence,
   <div class="ev-grid page-break-avoid">
     <div class="ev-card">
       <div class="ev-tag">Satellite Telemetry</div>
-      <div class="ev-val">+142% Aerosol Spike</div>
-      <div class="ev-desc">Sentinel-5P orbital sensors recorded a +142% aerosol surge above the 14-day baseline, confirming a heavy emission release.</div>
+      <div class="ev-val">${satValue}</div>
+      <div class="ev-desc">${satDesc}</div>
     </div>
     <div class="ev-card">
       <div class="ev-tag">Ground Verification</div>
@@ -831,9 +852,9 @@ function LegalDossierModal({ data, full, hotspot, h3Cell, placeName, confidence,
       <tr>
         <th>Geographic Zone</th>
         <th>H3 Footprint</th>
-        <th>Estimated Population</th>
-        <th>Schools in Path</th>
-        <th>Hospitals / Clinics</th>
+        <th>Est. Population</th>
+        <th>Est. Schools (Model)</th>
+        <th>Est. Hospitals (Model)</th>
         <th>Threat Window</th>
         <th>Exposure Status</th>
       </tr>
@@ -910,15 +931,15 @@ function LegalDossierModal({ data, full, hotspot, h3Cell, placeName, confidence,
     </div>
     <div class="provenance-item">
       <span class="provenance-label">Satellite Product</span>
-      <span>Sentinel-5P TROPOMI L2</span>
+      <span>Sentinel-5P OFFL L3 AER_AI</span>
     </div>
     <div class="provenance-item">
-      <span class="provenance-label">Spatial System</span>
-      <span>Uber H3 Res 7 (~5.16 km²)</span>
+      <span class="provenance-label">Demographics</span>
+      <span>Synthetic heuristic model</span>
     </div>
     <div class="provenance-item">
       <span class="provenance-label">Weather Model</span>
-      <span>ERA5 & GFS Wind Vector</span>
+      <span>Open-Meteo (with offline fallback)</span>
     </div>
   </div>
 
@@ -1078,37 +1099,37 @@ function LegalDossierModal({ data, full, hotspot, h3Cell, placeName, confidence,
 
               <div className="rounded-xl border border-[#dde3ea] bg-[#f8fafd] p-3">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-[#5f6f86] mb-1">
-                  Aerosol Column Surge
+                  Satellite Aerosol Index
                 </p>
-                <p className="text-2xl font-extrabold text-[#e0524a] tabular-nums leading-none mb-1">
-                  +142%
+                <p className="text-2xl font-extrabold tabular-nums leading-none mb-1" style={{ color: satScore != null ? "#e0524a" : "#7b8fa1" }}>
+                  {satValue}
                 </p>
                 <p className="text-[10px] text-[#7b8fa1] leading-tight">
-                  Sentinel-5P vs 14d baseline
+                  {satSub}
                 </p>
               </div>
 
               <div className="rounded-xl border border-[#dde3ea] bg-[#f8fafd] p-3">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-[#5f6f86] mb-1">
-                  Corridor Population
+                  Est. Corridor Pop.
                 </p>
                 <p className="text-2xl font-extrabold text-[#16202c] tabular-nums leading-none mb-1">
                   {corridorPop}
                 </p>
                 <p className="text-[10px] text-[#7b8fa1] leading-tight">
-                  Across {corridorCells} downwind cells
+                  Across {corridorCells} downwind cells (modeled)
                 </p>
               </div>
 
               <div className="rounded-xl border border-[#dde3ea] bg-[#f8fafd] p-3">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-[#5f6f86] mb-1">
-                  Nearest Sensor Gap
+                  Cell Ground Sensor
                 </p>
-                <p className="text-2xl font-extrabold text-[#1a73e8] tabular-nums leading-none mb-1">
-                  8.4 km
+                <p className="text-lg font-extrabold text-[#1a73e8] tabular-nums leading-none mb-1">
+                  {sensorDisplay}
                 </p>
                 <p className="text-[10px] text-[#7b8fa1] leading-tight">
-                  Official monitor baseline normal
+                  {sensorNote}
                 </p>
               </div>
             </div>
@@ -1119,9 +1140,11 @@ function LegalDossierModal({ data, full, hotspot, h3Cell, placeName, confidence,
                 Executive Summary
               </h2>
               <div className="rounded-xl border border-[#dde3ea] bg-[#f8fafd] p-4 text-xs text-[#16202c] leading-relaxed">
-                An acute localized air quality incident has formed over <strong>{placeName}</strong> (Coordinates: {lat}° N, {lng}° E).
-                The nearest official regulatory monitoring station (CAAQMS) is located <strong>8.4 km away</strong> and recorded baseline normal readings, leaving this localized high-emission event completely invisible to standard government networks.
-                AirGrid autonomous multi-source fusion detected the active smoke plume traveling downwind, placing surrounding residential communities, <strong>{corridorSchools} schools</strong>, and <strong>{corridorHospitals} medical facilities</strong> in the projected exposure corridor.
+                An environmental quality signal has been recorded over <strong>{placeName}</strong> (Coordinates: {lat}° N, {lng}° E).{" "}
+                {hasSensor
+                  ? <>Ground sensor telemetry inside this H3 cell recorded PM2.5 at <strong>{data.sensor_pm25} µg/m³</strong>. </>
+                  : <>No ground monitoring sensor is active inside this H3 cell, leaving localized plumes unmeasured by fixed monitors here. </>}{" "}
+                AirGrid's evidence-fusion engine combined citizen reports, wind vectors, and satellite data, estimating <strong>{corridorPop} residents</strong>, <strong>~{corridorSchools} modeled schools</strong>, and <strong>~{corridorHospitals} modeled clinics/hospitals</strong> in the projected downwind corridor (synthetic demographic model).
                 <div className="mt-2 pt-2 border-t border-[#dde3ea] text-[#5f6f86] text-[11px] italic">
                   Health Guidance: {naqiData.healthGuidance}
                 </div>
@@ -1131,24 +1154,26 @@ function LegalDossierModal({ data, full, hotspot, h3Cell, placeName, confidence,
             {/* Monitoring Coverage Gap */}
             <div className="page-break-avoid">
               <h2 className="text-xs font-bold uppercase tracking-wider text-[#16202c] mb-2">
-                Monitoring Coverage Gap (Why Official Monitors Missed It)
+                Monitoring Coverage Status
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="rounded-xl border border-[#dde3ea] bg-[#f8fafd] p-3.5">
                   <span className="inline-block rounded bg-rose-50 border border-rose-200 text-[#e0524a] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide mb-1.5">
-                    Sensor Blindspot
+                    {hasSensor ? "Station Active" : "Sensor-Blind H3 Cell"}
                   </span>
-                  <p className="text-xs font-bold text-[#16202c] mb-0.5">Official CAAQMS Station (8.4 km away)</p>
-                  <p className="text-[10px] font-semibold text-[#5f6f86] mb-1">Normal Baseline · Zero Alert Triggered</p>
-                  <p className="text-[10px] text-[#7b8fa1] leading-snug">The regulatory ground station is located out of range of this localized emission plume.</p>
+                  <p className="text-xs font-bold text-[#16202c] mb-0.5">Ground Sensor Telemetry: {sensorDisplay}</p>
+                  <p className="text-[10px] font-semibold text-[#5f6f86] mb-1">{sensorNote}</p>
+                  <p className="text-[10px] text-[#7b8fa1] leading-snug">
+                    {hasSensor ? "Fixed ground sensor reading contributes directly to confidence scoring." : "Cell lies outside direct ground station coverage in the active sensor grid."}
+                  </p>
                 </div>
                 <div className="rounded-xl border border-[#dde3ea] bg-[#f8fafd] p-3.5">
                   <span className="inline-block rounded bg-blue-50 border border-blue-200 text-[#1a73e8] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide mb-1.5">
                     Detected at Source
                   </span>
-                  <p className="text-xs font-bold text-[#16202c] mb-0.5">AirGrid Multi-Source Intelligence</p>
-                  <p className="text-[10px] font-semibold text-[#1a73e8] mb-1">Active Plume Corroboration</p>
-                  <p className="text-[10px] text-[#7b8fa1] leading-snug">Fused orbital satellite aerosol telemetry with ground citizen complaint clusters in real-time.</p>
+                  <p className="text-xs font-bold text-[#16202c] mb-0.5">AirGrid Multi-Source Fusion</p>
+                  <p className="text-[10px] font-semibold text-[#1a73e8] mb-1">{confidence}% Hotspot Confidence</p>
+                  <p className="text-[10px] text-[#7b8fa1] leading-snug">Fuses citizen complaint clusters, wind propagation, and satellite data ({satSub}).</p>
                 </div>
               </div>
             </div>
@@ -1163,9 +1188,9 @@ function LegalDossierModal({ data, full, hotspot, h3Cell, placeName, confidence,
                   <p className="text-[10px] font-bold uppercase tracking-wider text-[#5f6f86] mb-1">
                     Satellite Telemetry
                   </p>
-                  <p className="text-sm font-bold text-[#16202c] mb-1">+142% Aerosol Spike</p>
+                  <p className="text-sm font-bold text-[#16202c] mb-1">{satValue}</p>
                   <p className="text-[11px] text-[#5f6f86] leading-normal">
-                    Sentinel-5P orbital sensors recorded a +142% aerosol surge above the 14-day baseline, confirming a heavy emission release.
+                    {satDesc}
                   </p>
                 </div>
 
@@ -1202,9 +1227,9 @@ function LegalDossierModal({ data, full, hotspot, h3Cell, placeName, confidence,
                     <tr>
                       <th className="p-2.5">Geographic Zone</th>
                       <th className="p-2.5">H3 Footprint</th>
-                      <th className="p-2.5">Population</th>
-                      <th className="p-2.5">Schools</th>
-                      <th className="p-2.5">Hospitals</th>
+                      <th className="p-2.5">Est. Pop.</th>
+                      <th className="p-2.5">Est. Schools</th>
+                      <th className="p-2.5">Est. Hospitals</th>
                       <th className="p-2.5">Threat Window</th>
                       <th className="p-2.5">Exposure Status</th>
                     </tr>
@@ -1319,15 +1344,15 @@ function LegalDossierModal({ data, full, hotspot, h3Cell, placeName, confidence,
                 </div>
                 <div>
                   <span className="font-bold uppercase text-[#16202c] block text-[9px]">Satellite Product</span>
-                  <span>Sentinel-5P TROPOMI L2</span>
+                  <span>Sentinel-5P OFFL L3 AER_AI</span>
                 </div>
                 <div>
-                  <span className="font-bold uppercase text-[#16202c] block text-[9px]">Spatial System</span>
-                  <span>Uber H3 Res 7 (~5.16 km²)</span>
+                  <span className="font-bold uppercase text-[#16202c] block text-[9px]">Demographics</span>
+                  <span>Synthetic heuristic model</span>
                 </div>
                 <div>
                   <span className="font-bold uppercase text-[#16202c] block text-[9px]">Weather Model</span>
-                  <span>ERA5 & GFS Wind Vector</span>
+                  <span>Open-Meteo (with offline fallback)</span>
                 </div>
               </div>
             </div>

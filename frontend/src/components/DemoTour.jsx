@@ -41,8 +41,8 @@ const SEVERITIES = [
     label: "Hidden Hotspot",
     badge: "PURPLE",
     icon: <Eye size={14} color={CLR.hidden} />,
-    meaning: "AirGrid's core differentiator. Strong citizen reports + satellite aerosol anomaly, but ZERO official ground sensors in range. This pollution event is completely invisible to the official monitoring network.",
-    example: "Eloor Chemical Belt, Kerala — 2 citizen reports, satellite aerosol signal detected, nearest CPCB station is 12 km away.",
+    meaning: "AirGrid's core differentiator. Strong citizen reports + satellite aerosol anomaly, but zero ground sensors in our H3 grid cell. Shows how unmonitored gaps between monitors are flagged.",
+    example: "Demo sensor-blind cell (e.g. East Noida / Eloor grid cell) — citizen reports + preset satellite anomaly with no nearby station in the demo grid.",
   },
   {
     dot: CLR.unverified,
@@ -110,7 +110,7 @@ const ROLES = [
     how: [
       "Login as BRICS Coordinator",
       "Switch between 3 tabs: Transboundary Hotspots, Shared Predictive Models, and Resource Coordination",
-      "Inspect cross-border models (Tsinghua CMAQ, Gangetic Fusion) or publish your own via the registry",
+      "Inspect simulated partner models (EastAsia-PlumeNet-Demo, IndoGangetic-Fusion-Demo) or publish your own to the demo registry",
       "Dispatch or track cross-border assistance requests (Mobile Raman LIDAR, UAV monitoring, calibration standards)",
     ],
   },
@@ -120,8 +120,8 @@ const FLOW_STEPS = [
   { icon: <FileText size={13} />, color: CLR.citizen,    label: "Citizen reports",    desc: "Voice / photo / text in 4 Indian languages → Gemini extracts pollution type, severity, location" },
   { icon: <Satellite size={13} />, color: CLR.blue,      label: "Satellite fusion",   desc: "Sentinel-5P aerosol index from Google Earth Engine overlaid on the same H3 grid" },
   { icon: <Radio size={13} />,     color: CLR.openaq,    label: "Ground sensors",     desc: "Live PM2.5 from OpenAQ / CPCB — sparse but precise where they exist" },
-  { icon: <MapPin size={13} />,    color: CLR.hidden,    label: "Evidence fusion",    desc: "6-factor weighted confidence score (satellite 32% · citizen 24% · history 16% · sensor 12% · weather 10% · coverage 6%)" },
-  { icon: <Wind size={13} />,      color: CLR.blue,      label: "Plume forecast",     desc: "Wind-aware 12h PM2.5 trajectory — predicts downwind schools, clinics, and colonies at risk" },
+  { icon: <MapPin size={13} />,    color: CLR.hidden,    label: "Evidence fusion",    desc: "6-factor weighted confidence score (satellite 24% · citizen 24% · sensor 20% · history 16% · weather 10% · coverage 6%)" },
+  { icon: <Wind size={13} />,      color: CLR.blue,      label: "Plume forecast",     desc: "Wind-aware 12h PM2.5 trajectory — estimates downwind schools, clinics, and population at risk (synthetic demographic model)" },
   { icon: <TrendingUp size={13} />, color: CLR.verified, label: "Action queue",       desc: "Ranked hotspots sent to verifiers and authorities → acknowledge → issue advisory" },
 ];
 
@@ -187,10 +187,9 @@ export default function DemoTour({ onClose }) {
           <div className="rounded-xl p-4" style={{ background: "linear-gradient(135deg, rgba(26,115,232,0.06) 0%, rgba(168,112,232,0.06) 100%)", border: "1px solid rgba(26,115,232,0.15)" }}>
             <p className="text-[11px] font-semibold uppercase tracking-widest text-[#1a73e8] mb-1">What AirGrid does</p>
             <p className="text-sm leading-relaxed text-[#314154]">
-              India has fewer than 500 air quality stations for 1.4 billion people. AirGrid fuses{" "}
+              India has around 645 continuous air quality stations (CAAQMS) for 1.4 billion people. AirGrid fuses{" "}
               <strong>citizen reports</strong>, <strong>satellite imagery</strong>, and{" "}
-              <strong>ground sensors</strong> to detect pollution hotspots that are completely invisible
-              to official monitoring — especially in industrial corridors with no sensors nearby.
+              <strong>ground sensors</strong> to detect localized pollution hotspots in unmonitored areas between regulatory stations.
             </p>
           </div>
 
@@ -268,7 +267,7 @@ export default function DemoTour({ onClose }) {
             <div className="space-y-2">
               {[
                 { icon: <FileText size={12} />, label: "Text", desc: "Type what you see in the Report Incident box. Gemini translates and extracts pollution details automatically." },
-                { icon: <Mic size={12} />, label: "Voice", desc: "Click the mic icon and speak in Hindi, Malayalam, Tamil, Bengali, or English. Gemini transcribes and classifies." },
+                { icon: <Mic size={12} />, label: "Voice", desc: "Click the mic icon and speak in Hindi, Malayalam, Tamil, Bengali, or English. Your browser converts speech to text and Gemini translates & classifies it." },
                 { icon: <Camera size={12} />, label: "Photo", desc: "Attach a photo of the smoke or haze. Gemini performs visual analysis — smoke density, plume source, visibility score." },
               ].map((m) => (
                 <div key={m.label} className="flex items-start gap-2.5 rounded-lg p-2.5" style={{ background: "#f9fafb", border: "1px solid #eef1f5" }}>

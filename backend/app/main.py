@@ -125,7 +125,7 @@ _HISTORICAL_DF = None
 _BASELINE_CACHE_HOURLY: dict[tuple[str, int], tuple[float, float]] = {}
 _BASELINE_CACHE_OVERALL: dict[str, tuple[float, float]] = {}
 _WEATHER_CACHE: dict[str, dict] = {}
-_SATELLITE_CACHE: dict[str, float] = {}
+_SATELLITE_CACHE: dict[str, float | None] = {}
 _DEMO_SEEDED = False
 _HOTSPOTS_CACHE: dict = {"ts": 0.0, "data": None}
 _EVIDENCE_CACHE: dict[str, dict] = {}
@@ -499,7 +499,7 @@ async def get_data_sources():
         "brics_mode": "enabled",
         "openaq": "configured" if has_openaq else "mock_fallback",
         "gemini": "configured" if has_gemini else "mock_fallback",
-        "earth_engine": "enabled" if ee_status.get("ok") else ("needs_iam" if use_ee else "mock_fallback"),
+        "earth_engine": "enabled" if ee_status.get("ok") else ("needs_iam" if use_ee else "no_data"),
         "earth_engine_detail": ee_status.get("detail"),
         "earth_engine_hint": ee_status.get("hint"),
         "weather": "mock_fallback",
@@ -738,7 +738,7 @@ async def get_hotspots(bbox: str | None = None):
         if cell in sensor_bins:
             sensor_pm25 = max(p["pm25"] for p in sensor_bins[cell])
 
-        satellite_anomaly_score = _get_satellite_score(cell)
+        satellite_anomaly_score, satellite_status = _get_satellite_observation(cell)
 
         reports = citizen_bins.get(cell, [])
         report_countries = [
@@ -763,10 +763,11 @@ async def get_hotspots(bbox: str | None = None):
             historical_stddev=baseline_stddev,
             weather_data=weather,
         )
-        results.append(classified)
+        results.append((classified, satellite_anomaly_score, satellite_status))
         cell_country_map[cell] = dominant_country
 
-    ranked = rank_hotspots(results)
+    cell_sat_meta = {c.h3_cell: (sat_val, sat_st) for c, sat_val, sat_st in results}
+    ranked = rank_hotspots([c for c, _, _ in results])
 
     # Only return cells worth showing — hide noise-only unverified cells.
     from app.services.hotspot_detection import Severity, PM25_MODERATE
@@ -791,6 +792,8 @@ async def get_hotspots(bbox: str | None = None):
                 "severity": c.severity.value,
                 "aqi_estimate": c.aqi_estimate,
                 "sensor_pm25": c.sensor_pm25,
+                "satellite_anomaly_score": cell_sat_meta.get(c.h3_cell, (None, "no_data"))[0],
+                "satellite_status": cell_sat_meta.get(c.h3_cell, (None, "no_data"))[1],
                 "citizen_report_count": len(c.citizen_reports),
                 "country_code": cell_country_map.get(c.h3_cell, LOCAL_COUNTRY),
                 "explanation": c.explanation,
@@ -1292,15 +1295,18 @@ def _get_current_baseline_fast(h3_cell: str) -> tuple[float | None, float | None
     return _BASELINE_CACHE_OVERALL.get(h3_cell, (None, None))
 
 
-def _get_satellite_score(cell: str) -> float:
-    """Satellite aerosol signal — cached per cell."""
-    if cell in _SATELLITE_CACHE:
-        return _SATELLITE_CACHE[cell]
-
+def _get_satellite_observation(cell: str) -> tuple[float | None, str]:
+    """Satellite aerosol signal — cached per cell. Returns (score, status) without fabricating scores."""
     overrides = demo_scenario.get_demo_satellite_overrides()
+    if cell in _SATELLITE_CACHE:
+        cached_val = _SATELLITE_CACHE[cell]
+        if cached_val is None:
+            return None, "no_data"
+        return cached_val, ("preset_demo" if cell in overrides else "live")
+
     if cell in overrides:
         _SATELLITE_CACHE[cell] = overrides[cell]
-        return overrides[cell]
+        return overrides[cell], "preset_demo"
 
     use_ee = os.environ.get("USE_EARTH_ENGINE", "false").lower() in ("1", "true", "yes")
     score = None
@@ -1308,20 +1314,18 @@ def _get_satellite_score(cell: str) -> float:
         try:
             score = earth_engine_client.get_aerosol_index(cell)
         except (RuntimeError, Exception):
-            pass
-
-    if score is None:
-        score = _mock_satellite_score(cell)
+            score = None
 
     _SATELLITE_CACHE[cell] = score
+    if score is None:
+        return None, "no_data"
+    return score, "live"
+
+
+def _get_satellite_score(cell: str) -> float | None:
+    """Backward-compatible wrapper returning satellite score or None when unavailable."""
+    score, _ = _get_satellite_observation(cell)
     return score
-
-
-def _mock_satellite_score(cell: str) -> float:
-    """Deterministic stand-in for Earth Engine Sentinel-5P aerosol index."""
-    import hashlib
-    h = int(hashlib.sha256(cell.encode()).hexdigest(), 16)
-    return (h % 100) / 100.0
 
 
 async def _get_hotspots_cached(max_age_seconds: float = 12.0):
@@ -1496,10 +1500,15 @@ async def _build_evidence_payload(h3_cell: str, skip_ai: bool = False):
 
     eb = match.get("evidence_breakdown", {})
     evidence_checklist = []
-    if eb.get("satellite_anomaly", {}).get("signal_strength", 0) > 0.3:
-        evidence_checklist.append({"check": "Satellite anomaly detected", "active": True})
+    sat_status = match.get("satellite_status", "no_data")
+    sat_score = match.get("satellite_anomaly_score")
+    if sat_score is None:
+        evidence_checklist.append({"check": "Satellite aerosol imagery: no data", "active": False})
+    elif eb.get("satellite_anomaly", {}).get("signal_strength", 0) > 0.3:
+        suffix = " (demo preset)" if sat_status == "preset_demo" else ""
+        evidence_checklist.append({"check": f"Satellite anomaly detected{suffix}", "active": True})
     else:
-        evidence_checklist.append({"check": "Satellite anomaly detected", "active": False})
+        evidence_checklist.append({"check": "Satellite aerosol levels normal", "active": False})
 
     citizen_count = match.get("citizen_report_count", 0)
     if citizen_count > 0:

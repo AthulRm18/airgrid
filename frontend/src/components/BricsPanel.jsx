@@ -57,16 +57,16 @@ export default function BricsPanel({ refreshToken, session, sessionToken }) {
   // New Model form state
   const [newModel, setNewModel] = useState({
     origin_country: session?.country_code || "IN",
-    model_name: "Gangetic-WinterSmog-Fusion",
-    model_version: "v4.3",
+    model_name: "IndoGangetic-Fusion-Demo",
+    model_version: "v4.3-demo",
     target_variable: "pm25",
     horizon_hours: 24,
     training_window_days: 21,
     rmse: "6.8",
     r2: "0.93",
-    tags: "h3-hex, citizen-evidence, inversion-aware",
-    artifact_uri: "brics://airgrid.in/models/gangetic-fusion:v4.3",
-    notes: "Multimodal fusion ensemble tuned for Indo-Gangetic plain winter inversion traps.",
+    tags: "demo-payload, h3-hex, citizen-evidence",
+    artifact_uri: "demo://brics.example/in/indogangetic-fusion:v4.3-demo",
+    notes: "Simulated demo entry representing multimodal H3 evidence fusion.",
   });
 
   // New Resource request form state
@@ -237,11 +237,11 @@ export default function BricsPanel({ refreshToken, session, sessionToken }) {
               <div className="flex items-center gap-1.5">
                 <h2 className="text-xs font-bold text-[#1a1f2e] tracking-tight">BRICS Federation</h2>
                 <span className="rounded bg-indigo-100 px-1 py-0.2 text-[9px] font-semibold text-indigo-700">
-                  brics.v1
+                  brics.v1 · Demo
                 </span>
               </div>
               <p className="text-[10px] text-[#7b8fa1]">
-                Node: <strong className="text-[#314154]">{status?.local_country || "IN"}</strong> · Partners: CN, BR, RU, ZA
+                Node: <strong className="text-[#314154]">{status?.local_country || "IN"}</strong> · Simulated partner payloads
               </p>
             </div>
           </div>

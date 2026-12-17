@@ -175,3 +175,10 @@ class AnalysisAPITests(unittest.IsolatedAsyncioTestCase):
             result = await main._get_evidence_cached('cell', 300)
         self.assertEqual(result['ai_analysis']['status'], 'live')
         build.assert_awaited_once()
+
+    async def test_missing_satellite_data_returns_none_instead_of_mock_score(self):
+        main._SATELLITE_CACHE.clear()
+        with patch.dict('os.environ', {'USE_EARTH_ENGINE': 'false'}):
+            score, status = main._get_satellite_observation('872a1072fffffff')
+        self.assertIsNone(score)
+        self.assertEqual(status, 'no_data')
